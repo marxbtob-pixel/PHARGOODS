@@ -1675,6 +1675,9 @@ function findQAStrong(question,tokens){
     ovEnt=qaAliasNorm(qOrig.replace(/補充|吃|會怎樣|會怎麼樣|會怎麼辦|怎麼辦|怎麼樣|怎樣|如果|的|了|嗎|可能|會|太多|過多|過量|超量|多了|有什麼|影響|副作用|後果|一直/g,''));
     if(ovEnt.length<2||ovEnt.length>10)ovEnt='';
   }
+  // ===== 「明膠來源」類問法（「明膠來源」「明膠來源是什麼」「魚油明膠來源」「膠囊明膠來源」「豬皮／牛皮」）=====
+  // 問題太短（只有「明膠來源」4 個字）會被 n-gram 比對略過，改用關鍵字直接找題目含「明膠／豬皮／牛皮」的 QA
+  var gelRe=/明膠|豬皮|牛皮/,gelQ=gelRe.test(qOrig)||/膠囊.{0,3}(來源|原料|成分)/.test(qOrig);
   var res=[],seen={};
   for(var i=0;i<pool.length;i++){
     var item=pool[i],qt=clean(item.q),best=0;
@@ -1702,6 +1705,12 @@ function findQAStrong(question,tokens){
       }
     }
     if(ovEnt&&ovRe.test(item.q)&&qtA.indexOf(ovEnt)>=0)best=Math.max(best,2);
+    if(gelQ&&gelRe.test(item.q)){
+      var gb=2,qlow=String(item.q).toLowerCase();
+      if(qt.indexOf(clean(qOrig))>=0||clean(qOrig).indexOf(qt)>=0)gb+=1;          // 題目與問題幾乎一樣：排最前面
+      (String(qOrig).toLowerCase().match(/小魚油|小魚球|魚油|epa70|dha70|4832/g)||[]).forEach(function(w){if(qlow.indexOf(w)>=0)gb+=0.4;});   // 問題有指名產品：題目也提到該產品者優先
+      best=Math.max(best,gb);
+    }
     if(best>0&&flavor&&/味道|藥味|風味|口味|苦味|怪味|變味/.test(item.q))best+=0.6;
     if(best>0)res.push({qa:item,ratio:best,key:qt+'|'+clean(item.a).substring(0,40),akey:'A|'+clean(item.a)});
   }
